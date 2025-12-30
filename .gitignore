@@ -10,7 +10,7 @@ __pycache__/
 *.pyc
 
 # # Données
-data/amazon_reviews_sample.csv
+data/amazon_reviews.csv
 # data/*.csv
 # data/*.parquet
 
