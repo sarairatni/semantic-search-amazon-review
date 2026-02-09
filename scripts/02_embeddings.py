@@ -1,11 +1,13 @@
 import time
 import os
 import pandas as pd
+import sqlite3
 from tqdm import tqdm
 from sentence_transformers import SentenceTransformer
 import psycopg2
 from psycopg2.extras import execute_values
 from dotenv import load_dotenv
+import json
 
 load_dotenv()
 
