@@ -1,8 +1,9 @@
 -- =========================================
 -- Semantic Search - PostgreSQL + pgvector
+-- Schema Definition
 -- =========================================
 
--- Activer l’extension pgvector
+-- Activer l'extension pgvector (obligatoire pour les vecteurs)
 CREATE EXTENSION IF NOT EXISTS vector;
 
 -- Table principale des reviews
@@ -14,12 +15,19 @@ CREATE TABLE IF NOT EXISTS reviews (
     brand TEXT,
     price DOUBLE PRECISION,
     review_votes INT,
-    embedding VECTOR(384)
+    embedding VECTOR(384)  -- 384 dimensions pour all-MiniLM-L6-v2
 );
 
--- Index vectoriel pour accélérer la recherche sémantique
--- (distance euclidienne L2)
-CREATE INDEX IF NOT EXISTS idx_reviews_embedding
-ON reviews
-USING ivfflat (embedding vector_l2_ops)
-WITH (lists = 100);
+-- NOTE: Créer l'index APRÈS avoir inséré les données
+-- L'index IVFFlat nécessite des données pour l'entraînement des clusters
+
+-- Pour créer l'index après insertion, exécuter:
+-- CREATE INDEX idx_reviews_embedding
+-- ON reviews
+-- USING ivfflat (embedding vector_l2_ops)
+-- WITH (lists = 100);
+
+-- Alternative: index HNSW (généralement plus rapide, disponible dans pgvector récent)
+-- CREATE INDEX idx_reviews_embedding
+-- ON reviews
+-- USING hnsw (embedding vector_l2_ops);
