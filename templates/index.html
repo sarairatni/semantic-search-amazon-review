@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Semantic Search - Amazon Reviews</title>
+    <link rel="stylesheet" href="../static/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Header avec recherche -->
+    <header class="header">
+      <div class="container">
+        <div class="header-content">
+          <div class="logo-section">
+            <svg
+              class="logo-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.35-4.35"></path>
+            </svg>
+            <h1 class="logo-text">
+              Semantic<span class="highlight">Search</span>
+            </h1>
+          </div>
+          <p class="subtitle">
+            Recherche intelligente par similarité sémantique
+          </p>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="search-container">
+          <div class="search-box">
+            <svg
+              class="search-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.35-4.35"></path>
+            </svg>
+            <input
+              type="text"
+              id="searchInput"
+              class="search-input"
+              placeholder="Recherchez par sens... (ex: 'good battery life', 'camera quality')"
+              autocomplete="off"
+            />
+            <button id="searchButton" class="search-button">
+              <span>Rechercher</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Quick suggestions -->
+          <div class="suggestions">
+            <span class="suggestion-label">Suggestions:</span>
+            <button class="suggestion-tag" data-query="good battery life">
+              🔋 Batterie
+            </button>
+            <button class="suggestion-tag" data-query="camera quality">
+              📸 Appareil photo
+            </button>
+            <button class="suggestion-tag" data-query="fast performance">
+              ⚡ Performance
+            </button>
+            <button class="suggestion-tag" data-query="durable phone">
+              💪 Solidité
+            </button>
+            <button class="suggestion-tag" data-query="screen quality">
+              📱 Écran
+            </button>
+            <button
+              class="suggestion-tag"
+              data-query="mala calidad de pantalla"
+            >
+              🌍 bad screen quality (spanish)
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div class="container">
+        <!-- Stats Bar -->
+        <div class="stats-bar" id="statsBar">
+          <div class="stat-item">
+            <span class="stat-value" id="totalReviews">-</span>
+            <span class="stat-label">Reviews</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-value" id="searchTime">-</span>
+            <span class="stat-label">Temps de recherche</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-value" id="resultsCount">-</span>
+            <span class="stat-label">Résultats</span>
+          </div>
+        </div>
+
+        <!-- Results Header -->
+        <div class="results-header" id="resultsHeader" style="display: none">
+          <h2 class="results-title">
+            Résultats pour:
+            <span id="searchQuery" class="query-highlight"></span>
+          </h2>
+          <p class="results-subtitle">Triés par similarité sémantique</p>
+        </div>
+
+        <!-- Loading State -->
+        <div class="loading-container" id="loadingState" style="display: none">
+          <div class="loading-spinner"></div>
+          <p class="loading-text">Recherche en cours...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState">
+          <svg
+            class="empty-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+            />
+          </svg>
+          <h3 class="empty-title">
+            Découvrez la puissance de la recherche sémantique
+          </h3>
+          <p class="empty-text">
+            Entrez une requête en langage naturel pour trouver des reviews
+            similaires par leur sens, pas seulement par mots-clés exacts.
+          </p>
+        </div>
+
+        <!-- Results Grid -->
+        <div class="results-grid" id="resultsGrid"></div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="container">
+        <p class="footer-text">
+          Propulsé par <strong>PostgreSQL + pgvector</strong> et
+          <strong>Sentence-BERT</strong>
+        </p>
+        <p class="footer-subtext">
+          Projet de recherche sémantique - Base de données vectorielle
+        </p>
+      </div>
+    </footer>
+
+    <script src="../static/app.js"></script>
+  </body>
+</html>

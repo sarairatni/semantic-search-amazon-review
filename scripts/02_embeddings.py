@@ -14,7 +14,7 @@ load_dotenv()
 
 # Configuration
 CSV_PATH = "data/reviews_sample.csv"
-MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")  # 384 dimensions
+MODEL_NAME = os.getenv("EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2")  
 BATCH_SIZE = 64
 
 DB_CONFIG = {
@@ -22,7 +22,7 @@ DB_CONFIG = {
     "user": os.getenv("DB_USER", "postgres"),
     "password": os.getenv("DB_PASSWORD", "postgres"),
     "host": os.getenv("DB_HOST", "localhost"),
-    "port": os.getenv("DB_PORT", "5434"),  # Port du docker-compose
+    "port": os.getenv("DB_PORT", "5434"),  # Port exposé par docker-compose
 }
 
 
@@ -46,35 +46,35 @@ def ensure_table(conn):
             );
         """)
         conn.commit()
-    print("✅ Table 'reviews' vérifiée/créée")
+    print("Table 'reviews' vérifiée/créée")
 
 
 def create_index(conn):
     """Créer l'index vectoriel APRÈS insertion des données"""
     with conn.cursor() as cur:
-        # Vérifier si l'index existe déjà
+        # verif si l'index existe deja
         cur.execute("""
             SELECT indexname FROM pg_indexes 
             WHERE tablename = 'reviews' AND indexname = 'idx_reviews_embedding';
         """)
         
         if cur.fetchone():
-            print("ℹ️  Index vectoriel existe déjà")
+            print("ℹ. Index vectoriel existe déjà")
             return
         
-        print("🔧 Création de l'index vectoriel (peut prendre quelques minutes)...")
+        print("Création de l'index vectoriel (peut prendre quelques minutes)...")
         t0 = time.time()
         
         # IVFFlat index (bon compromis vitesse/précision)
         cur.execute("""
             CREATE INDEX idx_reviews_embedding
             ON reviews
-            USING ivfflat (embedding vector_l2_ops)
+            USING ivfflat (embedding vector_cosine_ops)
             WITH (lists = 100);
         """)
         conn.commit()
         
-        print(f"✅ Index créé en {time.time()-t0:.1f}s")
+        print(f"Index créé en {time.time()-t0:.1f}s")
 
 
 def main():
@@ -82,12 +82,12 @@ def main():
     
     # 1) Vérifier que le CSV existe
     if not os.path.exists(CSV_PATH):
-        print(f"❌ Erreur: {CSV_PATH} introuvable!")
+        print(f"Erreur: {CSV_PATH} introuvable!")
         print("Exécutez d'abord 01_preprocess.py")
         return
     
     # 2) Charger et nettoyer les données
-    print("📖 Chargement du CSV...")
+    print("Chargement du CSV...")
     df = pd.read_csv(CSV_PATH)
     
     df = df.dropna(subset=["Reviews"])
@@ -101,22 +101,22 @@ def main():
     print(f"   {len(texts)} reviews chargées")
     
     # 3) Générer les embeddings
-    print(f"\n🧠 Chargement du modèle: {MODEL_NAME}")
+    print(f"\n Chargement du modèle: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME)
     
-    print("🔄 Génération des embeddings...")
+    print("Génération des embeddings...")
     t0 = time.time()
     embeddings = model.encode(texts, batch_size=BATCH_SIZE, show_progress_bar=True)
-    print(f"✅ Embeddings générés en {time.time()-t0:.1f}s")
+    print(f"Embeddings générés en {time.time()-t0:.1f}s")
     print(f"   Dimensions: {embeddings.shape}")
     
     # 4) Connexion PostgreSQL
-    print(f"\n🔌 Connexion à PostgreSQL ({DB_CONFIG['host']}:{DB_CONFIG['port']})...")
+    print(f"\n Connexion à PostgreSQL ({DB_CONFIG['host']}:{DB_CONFIG['port']})...")
     try:
         conn = psycopg2.connect(**DB_CONFIG)
-        print("✅ Connexion réussie")
+        print("Connexion réussie")
     except Exception as e:
-        print(f"❌ Erreur de connexion: {e}")
+        print(f"❌Erreur de connexion: {e}")
         print("\nVérifiez que:")
         print("1. Docker est lancé: docker-compose up -d")
         print("2. Le port est correct dans .env (5434 par défaut)")
@@ -126,7 +126,7 @@ def main():
     ensure_table(conn)
     
     # 6) Préparer les données pour insertion
-    print("\n📦 Préparation des données...")
+    print("\nPréparation des données...")
     rows = []
     for i in range(len(df)):
         rows.append((
@@ -140,7 +140,7 @@ def main():
         ))
     
     # 7) Insertion dans la base
-    print("📥 Insertion dans PostgreSQL...")
+    print("Insertion dans PostgreSQL...")
     t0 = time.time()
     
     with conn.cursor() as cur:
@@ -155,7 +155,7 @@ def main():
         )
     conn.commit()
     
-    print(f"✅ Insertion terminée en {time.time()-t0:.1f}s")
+    print(f" Insertion terminée en {time.time()-t0:.1f}s")
     
     # 8) Vérification
     with conn.cursor() as cur:
@@ -167,7 +167,7 @@ def main():
     create_index(conn)
     
     conn.close()
-    print("\n🎉 Pipeline terminé avec succès!")
+    print("\nPipeline terminé avec succès!")
     print("\nVous pouvez maintenant lancer: python 03_search.py")
 
 

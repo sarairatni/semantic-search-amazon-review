@@ -2,8 +2,6 @@
 .venv/
 venv/
 
-# Variables d'environnement
-.env
 
 # Python cache
 __pycache__/

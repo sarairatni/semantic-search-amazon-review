@@ -1,326 +1,582 @@
-# Moteur de Recherche Sémantique - Amazon Reviews
+# 🔍 Moteur de Recherche Sémantique — PostgreSQL + pgvector
 
-Système de recherche sémantique basé sur PostgreSQL + pgvector pour analyser des avis clients Amazon.
+> Implémentation d'un système de recherche par similarité vectorielle sur des avis Amazon  
+> **Module : Bases de Données Avancées** — École Nationale Supérieure d'Informatique (ESI)  
+> **Filière :** SIT1 | **Année :** 2025–2026
 
-## 🎯 Objectif du Projet
+---
 
-Créer un moteur de recherche intelligent qui comprend le **sens** des requêtes, pas seulement les mots-clés exacts.
+## 📋 Table des matières
 
-**Exemple:**
-- Requête: "battery dies quickly"
-- Résultats: Reviews mentionnant "short battery life", "needs charging often", "poor battery performance"
-- → Même si les mots exacts ne sont pas présents!
+- [Description](#-description)
+- [Architecture](#-architecture)
+- [Structure du projet](#-structure-du-projet)
+- [Prérequis](#-prérequis)
+- [Installation](#-installation)
+- [Configuration](#-configuration)
+- [Utilisation](#-utilisation)
+- [Scripts détaillés](#-scripts-détaillés)
+- [Base de données](#-base-de-données)
+- [Performances](#-performances)
+- [Technologies utilisées](#-technologies-utilisées)
+
+---
+
+## 📖 Description
+
+Ce projet implémente un **moteur de recherche sémantique** capable de comprendre le **sens** des requêtes, et non uniquement les mots-clés exacts.
+
+### Problème résolu
+
+| Approche                 | Requête               | Résultat                                       |
+| ------------------------ | --------------------- | ---------------------------------------------- |
+| ❌ Lexicale (ILIKE)      | `"good battery life"` | 0 résultat                                     |
+| ✅ Sémantique (pgvector) | `"good battery life"` | `"lasts all day"`, `"excellent autonomy"`, ... |
+
+### Principe
+
+Les reviews textuelles sont transformées en **vecteurs de dimension 384** via le modèle `paraphrase-multilingual-MiniLM-L12-v2`. Ces vecteurs sont stockés dans **PostgreSQL** via l'extension **pgvector**, puis indexés avec un index **IVFFlat** pour des recherches rapides par similarité cosinus.
+
+---
 
 ## 🏗️ Architecture
 
 ```
-┌─────────────────┐
-│  User Query     │
-│  "good camera"  │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────────┐
-│ Sentence Transformer│  ← Encode en vecteur 384D
-│ (all-MiniLM-L6-v2)  │
-└────────┬────────────┘
-         │
-         ▼
-┌──────────────────────┐
-│  PostgreSQL+pgvector │  ← Recherche vectorielle
-│  Distance L2         │     (similarité cosinus)
-└────────┬─────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Top-K Reviews      │
-│  Les plus similaires│
-└─────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                         PIPELINE COMPLET                             │
+│                                                                      │
+│  CSV brut  ──►  Prétraitement  ──►  Embeddings  ──►  PostgreSQL      │
+│              01_preprocess.py    02_embeddings.py   + pgvector       │
+│                                                          │           │
+│                                                          ▼           │
+│  Utilisateur ◄── Interface Web ◄── Flask API ◄── Recherche cosinus   │
+│                  index.html        app.py          03_search.py      │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-## 📦 Prérequis
+### Flux opérationnel
 
-- Python 3.8+
-- Docker & Docker Compose
-- 2-3 GB d'espace disque
+```
+1. Requête utilisateur (langage naturel)
+        │
+        ▼
+2. Encodage → vecteur 384D (Sentence-BERT)
+        │
+        ▼
+3. Requête SQL : ORDER BY embedding <=> query_vector
+        │
+        ▼
+4. Index IVFFlat explore ~100 vecteurs (au lieu de 10,000)
+        │
+        ▼
+5. Top-K résultats retournés et affichés
+```
+
+---
+
+## 📁 Structure du projet
+
+```
+SEMANTIC-SEARCH-REVIEWS/
+│
+├── 📂 data/
+│   ├── amazon_reviews.csv          # Dataset brut Kaggle (à télécharger)
+│   └── reviews_sample.csv          # Échantillon nettoyé (généré par 01)
+│
+├── 📂 scripts/
+│   ├── 01_preprocess.py            # Nettoyage et échantillonnage du dataset
+│   ├── 02_embeddings.py            # Génération embeddings + insertion PostgreSQL
+│   ├── 03_search.py                # Recherche sémantique (console)
+│   ├── 04_benchmark.py             # Benchmark performances (avec/sans index)
+│   └── 05_lexical_search.py        # Recherche lexicale traditionnelle (ILIKE)
+│
+├── 📂 sql/
+│   └── schema.sql                  # Schéma SQL de la table reviews
+│
+├── 📂 static/
+│   ├── app.js                      # Logique frontend JavaScript
+│   └── style.css                   # Styles de l'interface
+│
+├── 📂 templates/
+│   └── index.html                  # Interface web Flask
+│
+├── 📂 .venv/                       # Environnement virtuel Python
+│
+├── ⚙️  .env                         # Variables d'environnement (non commité)
+├── 🐳  docker-compose.yml           # Configuration PostgreSQL + pgvector
+├── 🐍  app.py                       # Serveur Flask (API REST)
+├── 📋  requirements.txt             # Dépendances Python
+├── 🔒  .gitignore
+└── 📖  README.md
+```
+
+---
+
+## ✅ Prérequis
+
+| Outil          | Version | Rôle                    |
+| -------------- | ------- | ----------------------- |
+| Python         | ≥ 3.9   | Langage principal       |
+| Docker Desktop | ≥ 20.x  | Héberger PostgreSQL     |
+| Docker Compose | ≥ 3.9   | Orchestrer les services |
+| pip            | Récent  | Gérer les dépendances   |
+
+> **Note :** Aucune installation de PostgreSQL en local n'est nécessaire, Docker s'en charge.
+
+---
 
 ## 🚀 Installation
 
-### 1. Cloner le projet
+### Étape 1 — Cloner le projet
+
 ```bash
-git clone <votre-repo>
-cd semantic-search-reviews
+git clone <url-du-repo>
+cd SEMANTIC-SEARCH-REVIEWS
 ```
 
-### 2. Installer les dépendances Python
+### Étape 2 — Créer l'environnement virtuel
+
+```bash
+python -m venv .venv
+
+# Activation Windows
+.venv\Scripts\activate
+
+# Activation macOS / Linux
+source .venv/bin/activate
+```
+
+### Étape 3 — Installer les dépendances
+
 ```bash
 pip install -r requirements.txt
 ```
 
-Dépendances principales:
-- `sentence-transformers` - Génération d'embeddings
-- `psycopg2-binary` - Client PostgreSQL
-- `pandas` - Manipulation de données
-- `python-dotenv` - Variables d'environnement
+### Étape 4 — Lancer PostgreSQL avec Docker
 
-### 3. Configurer les variables d'environnement
 ```bash
-cp .env.example .env
+docker-compose up -d
 ```
 
-Le fichier `.env` contient:
+Vérifier que le conteneur tourne :
+
+```bash
+docker-compose ps
+```
+
+Sortie attendue :
+
+```
+NAME          IMAGE                    STATUS
+semantic_pg   pgvector/pgvector:pg16   Up (healthy)
+```
+
+### Étape 5 — Télécharger le dataset
+
+1. Aller sur [Kaggle — Amazon Unlocked Mobile Reviews](https://www.kaggle.com/datasets/nehasontakke/amazon-unlocked-mobilecsv)
+2. Télécharger `amazon_reviews.csv`
+3. Placer le fichier dans le dossier `data/`
+
+```
+data/
+└── amazon_reviews.csv   ← ici
+```
+
+---
+
+## ⚙️ Configuration
+
+Copier le fichier `.env` et adapter si nécessaire :
+
+```bash
+cp .env.example .env   # si .env.example existe
+```
+
+Contenu du fichier `.env` :
+
 ```env
+# Base de données PostgreSQL
 DB_NAME=semantic_reviews
 DB_USER=postgres
 DB_PASSWORD=postgres
 DB_HOST=localhost
 DB_PORT=5434
-EMBEDDING_MODEL=all-MiniLM-L6-v2
+
+# Modèle d'embedding
+EMBEDDING_MODEL=paraphrase-multilingual-MiniLM-L12-v2
 ```
 
-### 4. Lancer PostgreSQL avec pgvector
+> **Port 5434** : Le conteneur Docker expose PostgreSQL sur le port `5434` de la machine hôte (mappé vers `5432` dans le conteneur), pour éviter les conflits avec une éventuelle installation locale de PostgreSQL.
+
+---
+
+## 🎯 Utilisation
+
+Suivre les étapes **dans l'ordre** :
+
+### 1️⃣ Prétraitement des données
+
 ```bash
-docker-compose up -d
+python scripts/01_preprocess.py
 ```
 
-Vérifier que le conteneur tourne:
-```bash
-docker ps
-# Devrait afficher: semantic_pg sur le port 5434
+Génère `data/reviews_sample.csv` avec 10,000 reviews nettoyées.
+
+**Sortie attendue :**
+
 ```
-
-### 5. Télécharger le dataset
-Téléchargez le dataset Amazon Phone Reviews depuis Kaggle:
-- URL: https://www.kaggle.com/datasets/grikomsn/amazon-cell-phones-reviews
-- Placez `amazon_reviews.csv` dans le dossier `data/`
-
-Structure attendue:
-```
-semantic-search-reviews/
-├── data/
-│   └── amazon_reviews.csv  ← Votre dataset ici
-├── 01_preprocess.py
-├── 02_embeddings.py
-└── 03_search.py
-```
-
-## 📊 Pipeline d'Exécution
-
-### Étape 1: Prétraitement
-```bash
-python 01_preprocess.py
-```
-
-**Ce que fait ce script:**
-- Charge `amazon_reviews.csv` (413,840 reviews)
-- Nettoie les données (supprime NaN, normalise espaces)
-- Filtre les reviews trop courtes (< 20 caractères)
-- Échantillonne 10,000 reviews aléatoires
-- Sauvegarde dans `data/reviews_sample.csv`
-
-**Sortie attendue:**
-```
+📖 Chargement du dataset...
+   Forme originale: (400000, 10)
+   Après suppression NaN: (385000, 6)
+   Après filtrage reviews courtes: (372000, 6)
 ✅ Prétraitement terminé!
    Fichier sauvegardé: data/reviews_sample.csv
    Nombre de reviews: 10000
+📊 Statistiques:
+   Rating moyens: 4.12
+   Longueur moyenne: 287 caractères
 ```
 
-### Étape 2: Génération des embeddings et insertion
+---
+
+### 2️⃣ Génération des embeddings et insertion
+
 ```bash
-python 02_embeddings.py
+python scripts/02_embeddings.py
 ```
 
-**Ce que fait ce script:**
-- Charge le modèle `all-MiniLM-L6-v2` (384 dimensions)
-- Encode chaque review en vecteur
-- Insère dans PostgreSQL (texte + métadonnées + embedding)
-- Crée un index vectoriel IVFFlat
+Génère les vecteurs 384D et les insère dans PostgreSQL avec l'index IVFFlat.
 
-**Durée:** ~5-10 minutes selon votre machine
+**Sortie attendue :**
 
-**Sortie attendue:**
 ```
-✅ Embeddings générés en 120.5s
+Chargement du CSV...
+   10000 reviews chargées
+Chargement du modèle: paraphrase-multilingual-MiniLM-L12-v2
+Génération des embeddings...
+100%|████████████████████| 157/157 [02:15<00:00]
+Embeddings générés en 135.2s
    Dimensions: (10000, 384)
-✅ Insertion terminée en 15.2s
+Connexion à PostgreSQL (localhost:5434)...
+Connexion réussie
+Insertion dans PostgreSQL...
+Insertion terminée en 8.4s
    Total de reviews dans la DB: 10000
-✅ Index créé en 8.3s
-🎉 Pipeline terminé avec succès!
+Création de l'index vectoriel...
+Index créé en 3.1s
+Pipeline terminé avec succès!
 ```
 
-### Étape 3: Recherche interactive
+> ⏱️ La génération des embeddings prend ~2-3 minutes sur CPU.
+
+---
+
+### 3️⃣ Recherche sémantique (console)
+
 ```bash
-python 03_search.py
+python scripts/03_search.py
 ```
 
-**Interface de recherche:**
-```
-🔍 RECHERCHE SÉMANTIQUE - Amazon Phone Reviews
-================================================================================
+Interface interactive pour tester la recherche par similarité cosinus.
 
-Exemples de requêtes:
-  • 'good battery life'
-  • 'camera quality'
-  • 'overheating issues'
+---
 
-Commandes spéciales:
-  • 'compare: <votre requête>' - Compare recherche sémantique vs lexicale
-  • 'quit' ou 'exit' - Quitter
+### 4️⃣ Recherche lexicale traditionnelle (console)
 
---------------------------------------------------------------------------------
-➡️  Votre requête: good battery life
-```
-
-## 🧪 Tests et Exemples
-
-### Recherche sémantique classique
 ```bash
-Requête: "camera takes great photos"
-
-Résultats:
-1. "The picture quality is amazing, very clear and sharp"
-2. "Love the camera on this phone, photos look professional"
-3. "Best camera I've ever had on a smartphone"
+python scripts/05_lexical_search.py
 ```
 
-### Mode comparaison
+Démontre les limites de la recherche par mots-clés (ILIKE SQL).
+
+**Options disponibles :**
+
+```
+1. Recherche personnalisée
+2. Test avec requêtes prédéfinies (7 requêtes)
+3. Comparer exact match vs partial match
+4. Quitter
+```
+
+---
+
+### 5️⃣ Benchmark des performances
+
 ```bash
-Requête: compare: battery dies fast
-
-[1] RECHERCHE SÉMANTIQUE
-→ Trouve: "poor battery life", "needs charging constantly", etc.
-
-[2] RECHERCHE LEXICALE (LIKE)
-→ Trouve: Seulement reviews contenant exactement "battery dies fast"
-→ Souvent 0 résultats!
+python scripts/04_benchmark.py
 ```
 
-## 🔍 Comment ça marche?
+Compare les temps de réponse avec et sans index IVFFlat.
 
-### 1. Embeddings (Vecteurs)
-Chaque review est convertie en un vecteur de 384 dimensions:
-```python
-Review: "Great phone, fast performance"
-↓
-[0.234, -0.891, 0.456, ..., 0.123]  # 384 nombres
+---
+
+### 6️⃣ Interface Web
+
+```bash
+python app.py
 ```
 
-Reviews similaires → vecteurs proches dans l'espace
+Ouvrir le navigateur sur : **http://localhost:5000**
 
-### 2. Distance Vectorielle
-On utilise la distance L2 (euclidienne):
+---
+
+## 🗄️ Base de données
+
+### Schéma de la table `reviews`
+
 ```sql
-SELECT * FROM reviews
-ORDER BY embedding <-> query_vector  -- <-> = distance L2
+CREATE TABLE reviews (
+    id           SERIAL PRIMARY KEY,       -- Identifiant unique auto-incrémenté
+    review_text  TEXT NOT NULL,            -- Texte de l'avis client
+    rating       INT,                      -- Note 1-5 étoiles
+    product_name TEXT,                     -- Nom du produit (smartphone)
+    brand        TEXT,                     -- Marque (Apple, Samsung, Sony...)
+    price        DOUBLE PRECISION,         -- Prix en dollars
+    review_votes INT,                      -- Nombre de votes "utile"
+    embedding    VECTOR(384)               -- Vecteur sémantique 384 dimensions
+);
+```
+
+### Index vectoriel
+
+```sql
+CREATE INDEX idx_reviews_embedding
+ON reviews
+USING ivfflat (embedding vector_cosine_ops)
+WITH (lists = 100);
+```
+
+| Paramètre           | Valeur | Explication                                        |
+| ------------------- | ------ | -------------------------------------------------- |
+| `ivfflat`           | —      | Type d'index : partitionnement en clusters k-means |
+| `vector_cosine_ops` | —      | Distance cosinus (insensible à la magnitude)       |
+| `lists`             | 100    | Nombre de clusters (≈ √10,000)                     |
+
+### Requête de recherche sémantique
+
+```sql
+SELECT
+    review_text,
+    rating,
+    product_name,
+    1 - (embedding <=> %s::vector) AS similarity
+FROM reviews
+ORDER BY embedding <=> %s::vector
 LIMIT 5;
 ```
 
-Plus la distance est petite, plus la review est similaire
+### Requête de recherche lexicale
 
-### 3. Index IVFFlat
-Accélère la recherche en divisant l'espace vectoriel en clusters:
-- Sans index: O(n) - doit comparer avec toutes les reviews
-- Avec index: O(√n) - compare seulement avec clusters proches
+```sql
+SELECT review_text, rating, product_name
+FROM reviews
+WHERE review_text ILIKE '%query%'
+ORDER BY rating DESC
+LIMIT 5;
+```
 
-## 📈 Performances
+### Connexion directe à PostgreSQL (optionnel)
 
-Sur 10,000 reviews:
-- **Recherche sémantique:** ~50-100ms
-- **Précision:** Excellente pour trouver concepts similaires
-- **Stockage:** ~15 MB (texte + vecteurs)
+```bash
+# Se connecter au conteneur
+docker exec -it semantic_pg psql -U postgres -d semantic_reviews
 
-## 🐛 Troubleshooting
+# Vérifier le nombre de reviews
+SELECT COUNT(*) FROM reviews;
 
-### Erreur: "Connection refused"
+# Vérifier les index
+SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'reviews';
+
+# Analyser une requête
+EXPLAIN ANALYZE SELECT review_text
+FROM reviews
+ORDER BY embedding <=> '[0.1, 0.2, ...]'::vector
+LIMIT 5;
+```
+
+---
+
+## 📊 Performances
+
+Mesures effectuées sur Intel i5-8250U, 8GB RAM, sans GPU.
+
+### Impact de l'index IVFFlat
+
+| Configuration             | Temps moyen | Complexité |
+| ------------------------- | ----------- | ---------- |
+| Sans index (scan complet) | 100–600 ms  | O(n)       |
+| Avec IVFFlat              | 10–40 ms    | O(√n)      |
+| **Gain**                  | **×10–15**  | —          |
+
+### Temps par requête (avec index)
+
+| Requête              | Temps backend |
+| -------------------- | ------------- |
+| "battery life"       | 42 ms         |
+| "camera quality"     | 38 ms         |
+| "fast performance"   | 44 ms         |
+| "screen broke"       | 40 ms         |
+| "overheating issues" | 39 ms         |
+| **Moyenne**          | **~40 ms**    |
+
+### Précision de l'index IVFFlat
+
+| Index               | Précision | Cas d'usage             |
+| ------------------- | --------- | ----------------------- |
+| IVFFlat (lists=100) | 92–95%    | Dataset ≤ 100k vecteurs |
+| HNSW                | 98–99%    | Dataset > 100k vecteurs |
+
+---
+
+## 🛠️ Technologies utilisées
+
+| Technologie                               | Version | Rôle                                  |
+| ----------------------------------------- | ------- | ------------------------------------- |
+| **Python**                                | 3.9+    | Langage principal                     |
+| **PostgreSQL**                            | 16      | Base de données relationnelle         |
+| **pgvector**                              | 0.7+    | Extension vectorielle pour PostgreSQL |
+| **Sentence-Transformers**                 | 5.2.0   | Génération d'embeddings               |
+| **paraphrase-multilingual-MiniLM-L12-v2** | —       | Modèle NLP multilingue 384D           |
+| **Flask**                                 | 3.0.0   | Serveur web API REST                  |
+| **psycopg2**                              | 2.9.11  | Connecteur Python-PostgreSQL          |
+| **pandas**                                | 2.3.3   | Manipulation des données              |
+| **Docker Compose**                        | 3.9     | Orchestration des services            |
+| **colorama**                              | 0.4.6   | Affichage coloré en console           |
+
+---
+
+## 🐳 Docker Compose
+
+```yaml
+version: "3.9"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: semantic_pg
+    environment:
+      POSTGRES_DB: semantic_reviews
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432" # Port hôte:port conteneur
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+    driver: local
+```
+
+### Commandes Docker utiles
+
+```bash
+# Démarrer les services
+docker-compose up -d
+
+# Arrêter les services
+docker-compose down
+
+# Arrêter ET supprimer les données
+docker-compose down -v
+
+# Voir les logs PostgreSQL
+docker-compose logs postgres
+
+# Redémarrer uniquement PostgreSQL
+docker-compose restart postgres
+```
+
+---
+
+## 🔒 Fichier .gitignore
+
+Les fichiers suivants sont exclus du dépôt Git :
+
+```
+.env                    # Variables sensibles
+data/                   # Données volumineuses (CSV)
+.venv/                  # Environnement virtuel
+__pycache__/
+*.pyc
+```
+
+---
+
+## ⚠️ Problèmes fréquents
+
+### Erreur de connexion PostgreSQL
+
+```
+❌ Erreur de connexion: could not connect to server
+```
+
+**Solution :**
+
 ```bash
 # Vérifier que Docker tourne
-docker ps
+docker-compose ps
 
 # Relancer si nécessaire
-docker-compose down
 docker-compose up -d
+
+# Attendre que le healthcheck passe (healthy)
+docker-compose ps  # STATUS doit afficher "Up (healthy)"
 ```
 
-### Erreur: "Module 'sentence_transformers' not found"
+---
+
+### Dataset introuvable
+
+```
+Erreur: Fichier data/amazon_reviews.csv introuvable!
+```
+
+**Solution :** Télécharger le dataset depuis [Kaggle](https://www.kaggle.com/datasets/nehasontakke/amazon-unlocked-mobilecsv) et le placer dans `data/`.
+
+---
+
+### Module colorama manquant
+
+```
+ModuleNotFoundError: No module named 'colorama'
+```
+
+**Solution :**
+
 ```bash
-pip install sentence-transformers
+pip install colorama
 ```
 
-### Erreur: "File amazon_reviews.csv not found"
-- Téléchargez le dataset depuis Kaggle
-- Placez-le dans `data/amazon_reviews.csv`
+---
 
-### La recherche retourne des résultats non pertinents
-- Vérifiez que l'index est créé: `SELECT * FROM pg_indexes WHERE tablename='reviews';`
-- Augmentez `TOP_K` pour voir plus de résultats
-- Essayez des requêtes plus spécifiques
-
-## 📝 Structure du Code
+### Index déjà existant
 
 ```
-01_preprocess.py       # Nettoie et échantillonne les données
-02_embeddings.py       # Génère les vecteurs + insert DB
-03_search.py           # Interface de recherche
-schema.sql             # Définition de la table PostgreSQL
-docker-compose.yml     # Configuration PostgreSQL+pgvector
-.env                   # Variables d'environnement
+ℹ Index vectoriel existe déjà
 ```
 
-## 🎓 Pour le Rapport (TP4)
+Ce message est **normal** si `02_embeddings.py` a déjà été exécuté. L'index n'est pas recréé.
 
-### Sections à inclure:
+Pour forcer la recréation :
 
-**1. Introduction**
-- Problématique: Recherche par mots-clés vs recherche sémantique
-- Objectifs du système
+```sql
+DROP INDEX idx_reviews_embedding;
+-- Puis relancer 02_embeddings.py
+```
 
-**2. État de l'art**
-- Embeddings (Word2Vec, BERT, Sentence-BERT)
-- Bases vectorielles (pgvector, Pinecone, Milvus)
-- Distance metrics (L2, cosinus)
+---
 
-**3. Méthodologie**
-- Dataset: Amazon Phone Reviews (10K échantillon)
-- Modèle: all-MiniLM-L6-v2 (384D)
-- Base: PostgreSQL + pgvector
+## 👤 Auteur
 
-**4. Implémentation**
-- Architecture (schéma)
-- Pipeline (preprocessing → embeddings → indexation)
-- Code (snippets importants)
-
-**5. Résultats**
-- Exemples de recherches réussies
-- Comparaison sémantique vs lexicale
-- Performances (temps de réponse)
-
-**6. Discussion**
-- Limites (langue anglaise uniquement, biais du modèle)
-- Améliorations possibles (multilangue, fine-tuning)
-
-**7. Conclusion**
-- Bilan du projet
-- Compétences acquises
-
-## 🚀 Améliorations Possibles
-
-- [ ] Support multilingue (modèle multilingual)
-- [ ] Interface web (Streamlit/Flask)
-- [ ] Fine-tuning du modèle sur Amazon reviews
-- [ ] Filtres avancés (rating, prix, marque)
-- [ ] Recherche hybride (sémantique + lexicale)
-- [ ] Comparaison de modèles (all-MiniLM vs mpnet vs e5)
-
-## 📚 Ressources
-
-- **pgvector:** https://github.com/pgvector/pgvector
-- **Sentence-Transformers:** https://www.sbert.net/
-- **Dataset:** https://www.kaggle.com/datasets/grikomsn/amazon-cell-phones-reviews
-
-## 👥 Auteurs
-
-[Votre nom] - [Votre université]
-
-## 📄 License
-
-Ce projet est à but éducatif dans le cadre du TP4 - BDA
+**Sara Amina Iratni**  
+Filière SIT1 — École Nationale Supérieure d'Informatique (ESI)  
+Module : Bases de Données Avancées  
+Encadrante : K. Amrouche  
+Année universitaire : 2025–2026

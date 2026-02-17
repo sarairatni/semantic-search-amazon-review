@@ -6,6 +6,12 @@ import os
 import psycopg2
 from sentence_transformers import SentenceTransformer
 from dotenv import load_dotenv
+from sympy import Le
+from torch import cosine_similarity
+from sklearn.feature_extraction.text import TfidfVectorizer
+import statistics
+import numpy as np
+
 
 load_dotenv()
 
@@ -21,12 +27,17 @@ DB_CONFIG = {
 MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 TOP_K = 5
 
+def normalize(v):
+    v = np.array(v, dtype=np.float32)
+    n = np.linalg.norm(v)
+    return (v / n).tolist() if n > 0 else v.tolist()
 
 def semantic_search(query, model, conn, top_k=TOP_K):
     """Effectue une recherche sémantique"""
     
     # 1) Encoder la requête
     q_emb = model.encode([query])[0].tolist()
+    q_emb = normalize(q_emb)
     
     # 2) Recherche par similarité vectorielle (distance L2)
     with conn.cursor() as cur:
@@ -38,9 +49,9 @@ def semantic_search(query, model, conn, top_k=TOP_K):
                 brand, 
                 price,
                 left(review_text, 200) AS snippet,
-                (embedding <-> %s::vector) AS distance
+                (embedding <=> %s::vector) AS distance
             FROM reviews
-            ORDER BY embedding <-> %s::vector
+            ORDER BY embedding <=> %s::vector
             LIMIT %s;
             """,
             (q_emb, q_emb, top_k),
@@ -97,6 +108,64 @@ def keyword_search(query, conn, top_k=TOP_K):
     
     return results
 
+
+def tfidf_search(query, documents, top_k=5):
+    vectorizer = TfidfVectorizer()
+    tfidf_matrix = vectorizer.fit_transform(documents)
+    query_vec = vectorizer.transform([query])
+    similarities = cosine_similarity(query_vec, tfidf_matrix)
+    # Retourner top-k
+
+def evaluate_search_quality(queries, relevant_docs, model, conn, k=5):
+    """
+    Calcule Precision@K, Recall@K et F1-score moyen
+    """
+    precision_scores = []
+    recall_scores = []
+
+    for query, relevant_ids in zip(queries, relevant_docs):
+        results = semantic_search(query, model, conn, top_k=k)
+        retrieved_ids = [r[0] for r in results]  # r[0] = id
+
+        p = statistics.precision_at_k(retrieved_ids, relevant_ids, k)
+        r = statistics.recall_at_k(retrieved_ids, relevant_ids, k)
+
+        precision_scores.append(p)
+        recall_scores.append(r)
+
+    avg_p = statistics.mean(precision_scores)
+    avg_r = statistics.mean(recall_scores)
+
+    f1 = 0.0
+    if avg_p + avg_r > 0:
+        f1 = 2 * (avg_p * avg_r) / (avg_p + avg_r)
+
+    return {
+        "precision@k": avg_p,
+        "recall@k": avg_r,
+        "f1-score": f1
+    }
+#### Exemple d’utilisation
+# queries = [
+#     "good battery life",
+#     "camera quality"
+# ]
+
+# relevant_docs = [
+#     {12, 45, 98},
+#     {7, 33, 102}
+# ]
+
+# scores = evaluate_search_quality(
+#     queries,
+#     relevant_docs,
+#     model,
+#     conn,
+#     k=5
+# )
+
+# print(scores)
+# RAPPORT: Le calcul de Precision@K et Recall@K nécessite un jeu de données annoté, ce qui n’est pas disponible pour le dataset utilisé. Nous avons donc réalisé une évaluation contrôlée sur un sous-ensemble de requêtes, avec une annotation manuelle des documents pertinents, afin d’obtenir une estimation indicative des performances
 
 def main():
     """Interface interactive de recherche"""

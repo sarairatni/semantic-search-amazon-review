@@ -14,7 +14,7 @@ def main():
     
     # Vérifier que le fichier existe
     if not os.path.exists(INPUT_PATH):
-        print(f"❌ Erreur: Fichier {INPUT_PATH} introuvable!")
+        print(f"Erreur: Fichier {INPUT_PATH} introuvable!")
         print("Téléchargez le dataset depuis Kaggle et placez-le dans data/")
         return
     

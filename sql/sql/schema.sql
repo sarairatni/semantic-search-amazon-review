@@ -24,10 +24,10 @@ CREATE TABLE IF NOT EXISTS reviews (
 -- Pour créer l'index après insertion, exécuter:
 -- CREATE INDEX idx_reviews_embedding
 -- ON reviews
--- USING ivfflat (embedding vector_l2_ops)
+-- USING ivfflat (embedding vector_cosine_ops)
 -- WITH (lists = 100);
 
 -- Alternative: index HNSW (généralement plus rapide, disponible dans pgvector récent)
 -- CREATE INDEX idx_reviews_embedding
 -- ON reviews
--- USING hnsw (embedding vector_l2_ops);
+-- USING hnsw (embedding vector_cosine_ops);
