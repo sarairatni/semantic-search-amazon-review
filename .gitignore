@@ -10,7 +10,8 @@ __pycache__/
 # # Données
 data/*.csv
 data/*.parquet
-
+data/amazon_reviews.csv
+data/reviews_sample.csv
 # Modèles téléchargés
 .cache/
 .cache/*
