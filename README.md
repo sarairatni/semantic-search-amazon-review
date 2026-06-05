@@ -1,4 +1,4 @@
-# 🔍 Moteur de Recherche Sémantique — PostgreSQL + pgvector
+# Moteur de Recherche Sémantique — PostgreSQL + pgvector
 
 > Implémentation d'un système de recherche par similarité vectorielle sur des avis Amazon  
 > **Module : Bases de Données Avancées** — École Nationale Supérieure d'Informatique (ESI)  
@@ -6,7 +6,7 @@
 
 ---
 
-## 📋 Table des matières
+## Table des matières
 
 - [Description](#-description)
 - [Architecture](#-architecture)
@@ -22,7 +22,7 @@
 
 ---
 
-## 📖 Description
+## Description
 
 Ce projet implémente un **moteur de recherche sémantique** capable de comprendre le **sens** des requêtes, et non uniquement les mots-clés exacts.
 
@@ -30,8 +30,8 @@ Ce projet implémente un **moteur de recherche sémantique** capable de comprend
 
 | Approche                 | Requête               | Résultat                                       |
 | ------------------------ | --------------------- | ---------------------------------------------- |
-| ❌ Lexicale (ILIKE)      | `"good battery life"` | 0 résultat                                     |
-| ✅ Sémantique (pgvector) | `"good battery life"` | `"lasts all day"`, `"excellent autonomy"`, ... |
+|    Lexicale (ILIKE)      | `"good battery life"` | 0 résultat                                     |
+|    Sémantique (pgvector) | `"good battery life"` | `"lasts all day"`, `"excellent autonomy"`, ... |
 
 ### Principe
 
@@ -39,7 +39,7 @@ Les reviews textuelles sont transformées en **vecteurs de dimension 384** via l
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -74,45 +74,45 @@ Les reviews textuelles sont transformées en **vecteurs de dimension 384** via l
 
 ---
 
-## 📁 Structure du projet
+## Structure du projet
 
 ```
 SEMANTIC-SEARCH-REVIEWS/
 │
-├── 📂 data/
+├── data/
 │   ├── amazon_reviews.csv          # Dataset brut Kaggle (à télécharger)
 │   └── reviews_sample.csv          # Échantillon nettoyé (généré par 01)
 │
-├── 📂 scripts/
+├── scripts/
 │   ├── 01_preprocess.py            # Nettoyage et échantillonnage du dataset
 │   ├── 02_embeddings.py            # Génération embeddings + insertion PostgreSQL
 │   ├── 03_search.py                # Recherche sémantique (console)
 │   ├── 04_benchmark.py             # Benchmark performances (avec/sans index)
 │   └── 05_lexical_search.py        # Recherche lexicale traditionnelle (ILIKE)
 │
-├── 📂 sql/
+├── sql/
 │   └── schema.sql                  # Schéma SQL de la table reviews
 │
-├── 📂 static/
+├── static/
 │   ├── app.js                      # Logique frontend JavaScript
 │   └── style.css                   # Styles de l'interface
 │
-├── 📂 templates/
+├──  templates/
 │   └── index.html                  # Interface web Flask
 │
-├── 📂 .venv/                       # Environnement virtuel Python
+├── .venv/                       # Environnement virtuel Python
 │
-├── ⚙️  .env                         # Variables d'environnement (non commité)
-├── 🐳  docker-compose.yml           # Configuration PostgreSQL + pgvector
-├── 🐍  app.py                       # Serveur Flask (API REST)
-├── 📋  requirements.txt             # Dépendances Python
-├── 🔒  .gitignore
-└── 📖  README.md
+├──   .env                         # Variables d'environnement (non commité)
+├──   docker-compose.yml           # Configuration PostgreSQL + pgvector
+├──   app.py                       # Serveur Flask (API REST)
+├──   requirements.txt             # Dépendances Python
+├──   .gitignore
+└──   README.md
 ```
 
 ---
 
-## ✅ Prérequis
+##  Prérequis
 
 | Outil          | Version | Rôle                    |
 | -------------- | ------- | ----------------------- |
@@ -125,7 +125,7 @@ SEMANTIC-SEARCH-REVIEWS/
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### Étape 1 — Cloner le projet
 
@@ -184,7 +184,7 @@ data/
 
 ---
 
-## ⚙️ Configuration
+##  Configuration
 
 Copier le fichier `.env` et adapter si nécessaire :
 
@@ -210,11 +210,11 @@ EMBEDDING_MODEL=paraphrase-multilingual-MiniLM-L12-v2
 
 ---
 
-## 🎯 Utilisation
+##  Utilisation
 
 Suivre les étapes **dans l'ordre** :
 
-### 1️⃣ Prétraitement des données
+### 1️. Prétraitement des données
 
 ```bash
 python scripts/01_preprocess.py
@@ -225,21 +225,21 @@ Génère `data/reviews_sample.csv` avec 10,000 reviews nettoyées.
 **Sortie attendue :**
 
 ```
-📖 Chargement du dataset...
+ Chargement du dataset...
    Forme originale: (400000, 10)
    Après suppression NaN: (385000, 6)
    Après filtrage reviews courtes: (372000, 6)
-✅ Prétraitement terminé!
+ Prétraitement terminé!
    Fichier sauvegardé: data/reviews_sample.csv
    Nombre de reviews: 10000
-📊 Statistiques:
+   Statistiques:
    Rating moyens: 4.12
    Longueur moyenne: 287 caractères
 ```
 
 ---
 
-### 2️⃣ Génération des embeddings et insertion
+### 2️. Génération des embeddings et insertion
 
 ```bash
 python scripts/02_embeddings.py
@@ -267,11 +267,11 @@ Index créé en 3.1s
 Pipeline terminé avec succès!
 ```
 
-> ⏱️ La génération des embeddings prend ~2-3 minutes sur CPU.
+>  La génération des embeddings prend ~2-3 minutes sur CPU.
 
 ---
 
-### 3️⃣ Recherche sémantique (console)
+### 3. Recherche sémantique (console)
 
 ```bash
 python scripts/03_search.py
@@ -281,7 +281,7 @@ Interface interactive pour tester la recherche par similarité cosinus.
 
 ---
 
-### 4️⃣ Recherche lexicale traditionnelle (console)
+### 4️. Recherche lexicale traditionnelle (console)
 
 ```bash
 python scripts/05_lexical_search.py
@@ -300,7 +300,7 @@ Démontre les limites de la recherche par mots-clés (ILIKE SQL).
 
 ---
 
-### 5️⃣ Benchmark des performances
+### 5️. Benchmark des performances
 
 ```bash
 python scripts/04_benchmark.py
@@ -310,7 +310,7 @@ Compare les temps de réponse avec et sans index IVFFlat.
 
 ---
 
-### 6️⃣ Interface Web
+### 6️. Interface Web
 
 ```bash
 python app.py
@@ -320,7 +320,7 @@ Ouvrir le navigateur sur : **http://localhost:5000**
 
 ---
 
-## 🗄️ Base de données
+##  Base de données
 
 ### Schéma de la table `reviews`
 
@@ -396,7 +396,7 @@ LIMIT 5;
 
 ---
 
-## 📊 Performances
+##  Performances
 
 Mesures effectuées sur Intel i5-8250U, 8GB RAM, sans GPU.
 
@@ -445,7 +445,7 @@ Mesures effectuées sur Intel i5-8250U, 8GB RAM, sans GPU.
 
 ---
 
-## 🐳 Docker Compose
+##  Docker Compose
 
 ```yaml
 version: "3.9"
@@ -495,7 +495,7 @@ docker-compose restart postgres
 
 ---
 
-## 🔒 Fichier .gitignore
+##  Fichier .gitignore
 
 Les fichiers suivants sont exclus du dépôt Git :
 
@@ -509,12 +509,12 @@ __pycache__/
 
 ---
 
-## ⚠️ Problèmes fréquents
+##  Problèmes fréquents
 
 ### Erreur de connexion PostgreSQL
 
 ```
-❌ Erreur de connexion: could not connect to server
+ Erreur de connexion: could not connect to server
 ```
 
 **Solution :**
@@ -573,7 +573,7 @@ DROP INDEX idx_reviews_embedding;
 
 ---
 
-## 👤 Auteur
+##  Auteur
 
 **Sara Amina Iratni**  
 Filière SIT1 — École Nationale Supérieure d'Informatique (ESI)  
